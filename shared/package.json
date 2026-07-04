@@ -1,0 +1,17 @@
+{
+  "name": "@finance/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./enums": "./src/enums.js",
+    "./schemas": "./src/schemas.js",
+    "./money": "./src/money.js",
+    "./constants": "./src/constants.js"
+  },
+  "dependencies": {
+    "zod": "^3.23.8"
+  }
+}
