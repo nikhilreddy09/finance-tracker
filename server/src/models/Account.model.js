@@ -3,6 +3,7 @@ import { AccountType } from '@finance/shared/enums';
 
 const accountSchema = new mongoose.Schema(
   {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     name: { type: String, required: true, trim: true, maxlength: 100 },
     institution: { type: String, trim: true, maxlength: 100 },
     type: { type: String, enum: Object.values(AccountType), required: true },

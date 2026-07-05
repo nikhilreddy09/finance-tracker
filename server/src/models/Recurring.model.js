@@ -3,6 +3,7 @@ import { TransactionType, RecurringFrequency, PaymentMethod } from '@finance/sha
 
 const recurringSchema = new mongoose.Schema(
   {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     type: { type: String, enum: Object.values(TransactionType), required: true },
     amount: { type: Number, required: true, min: 0 },
     description: { type: String, required: true, trim: true, maxlength: 200 },

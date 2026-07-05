@@ -3,6 +3,7 @@ import { TransactionType, PaymentMethod } from '@finance/shared/enums';
 
 const transactionSchema = new mongoose.Schema(
   {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     type: { type: String, enum: Object.values(TransactionType), required: true },
     amount: { type: Number, required: true, min: 0 },
     currency: { type: String, default: 'USD', maxlength: 3 },

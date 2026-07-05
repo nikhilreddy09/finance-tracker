@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { requireAuth } from '../middleware/auth.js';
+import authRouter from './auth.route.js';
 import healthRouter from './health.route.js';
 import profileRouter from './profile.route.js';
 import accountRouter from './account.route.js';
@@ -22,7 +24,12 @@ import healthScoreRouter from './healthScore.route.js';
 
 const router = Router();
 
+// Public routes
 router.use('/health', healthRouter);
+router.use('/auth', authRouter);
+
+// Protected routes — all require a valid access token
+router.use(requireAuth);
 router.use('/profile', profileRouter);
 router.use('/accounts', accountRouter);
 router.use('/categories', categoryRouter);

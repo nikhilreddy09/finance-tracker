@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import mongoose from 'mongoose';
 import { Transaction } from '../models/Transaction.model.js';
 import { sendSuccess } from '../utils/response.js';
 import { AppError } from '../utils/AppError.js';
@@ -8,12 +9,13 @@ export const getReport = async (req, res) => {
   const { type = 'monthly', startDate, endDate } = req.query;
   const start = startDate ? new Date(startDate) : dayjs().startOf('month').toDate();
   const end = endDate ? new Date(endDate) : dayjs().endOf('month').toDate();
+  const userId = new mongoose.Types.ObjectId(req.user._id);
 
   const [income, expenses, byCategory] = await Promise.all([
-    Transaction.aggregate([{ $match: { type: TransactionType.INCOME, date: { $gte: start, $lte: end } } }, { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }]),
-    Transaction.aggregate([{ $match: { type: TransactionType.EXPENSE, date: { $gte: start, $lte: end } } }, { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }]),
+    Transaction.aggregate([{ $match: { user: userId, type: TransactionType.INCOME, date: { $gte: start, $lte: end } } }, { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }]),
+    Transaction.aggregate([{ $match: { user: userId, type: TransactionType.EXPENSE, date: { $gte: start, $lte: end } } }, { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }]),
     Transaction.aggregate([
-      { $match: { type: TransactionType.EXPENSE, date: { $gte: start, $lte: end } } },
+      { $match: { user: userId, type: TransactionType.EXPENSE, date: { $gte: start, $lte: end } } },
       { $group: { _id: '$category', total: { $sum: '$amount' }, count: { $sum: 1 } } },
       { $lookup: { from: 'categories', localField: '_id', foreignField: '_id', as: 'category' } },
       { $unwind: { path: '$category', preserveNullAndEmptyArrays: true } },
@@ -37,7 +39,7 @@ export const exportReport = async (req, res) => {
   const start = req.query.startDate ? new Date(req.query.startDate) : dayjs().startOf('month').toDate();
   const end = req.query.endDate ? new Date(req.query.endDate) : dayjs().endOf('month').toDate();
 
-  const transactions = await Transaction.find({ date: { $gte: start, $lte: end } })
+  const transactions = await Transaction.find({ user: req.user._id, date: { $gte: start, $lte: end } })
     .populate('account', 'name')
     .populate('category', 'name')
     .sort({ date: -1 });

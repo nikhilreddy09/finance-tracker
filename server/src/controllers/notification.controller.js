@@ -5,7 +5,8 @@ import { parsePagination, buildPaginationMeta, paginatedResponse } from '../util
 
 export const listNotifications = async (req, res) => {
   const { page, limit, skip } = parsePagination(req.query);
-  const filter = req.query.unread === 'true' ? { isRead: false } : {};
+  const filter = { user: req.user._id };
+  if (req.query.unread === 'true') filter.isRead = false;
   const [total, data] = await Promise.all([
     Notification.countDocuments(filter),
     Notification.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
@@ -14,17 +15,21 @@ export const listNotifications = async (req, res) => {
 };
 
 export const markRead = async (req, res) => {
-  const n = await Notification.findByIdAndUpdate(req.params.id, { isRead: true }, { new: true });
+  const n = await Notification.findOneAndUpdate(
+    { _id: req.params.id, user: req.user._id },
+    { isRead: true },
+    { new: true },
+  );
   if (!n) throw AppError.notFound('Notification');
   sendSuccess(res, n);
 };
 
-export const markAllRead = async (_req, res) => {
-  await Notification.updateMany({ isRead: false }, { isRead: true });
+export const markAllRead = async (req, res) => {
+  await Notification.updateMany({ user: req.user._id, isRead: false }, { isRead: true });
   sendSuccess(res, { message: 'All notifications marked as read' });
 };
 
 export const deleteNotification = async (req, res) => {
-  if (!await Notification.findByIdAndDelete(req.params.id)) throw AppError.notFound('Notification');
+  if (!await Notification.findOneAndDelete({ _id: req.params.id, user: req.user._id })) throw AppError.notFound('Notification');
   sendNoContent(res);
 };

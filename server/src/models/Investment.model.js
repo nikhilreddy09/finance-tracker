@@ -12,6 +12,7 @@ const historyEntrySchema = new mongoose.Schema(
 
 const investmentSchema = new mongoose.Schema(
   {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     type: { type: String, enum: Object.values(InvestmentType), required: true },
     symbol: { type: String, trim: true, uppercase: true, maxlength: 20 },
     name: { type: String, required: true, trim: true, maxlength: 100 },

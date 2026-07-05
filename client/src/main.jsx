@@ -8,9 +8,12 @@ import { Toaster } from 'react-hot-toast';
 import { queryClient } from '@/api/queryClient';
 import { router } from '@/router';
 import { useThemeStore } from '@/store/themeStore';
+import { useAuthStore } from '@/store/authStore';
+import { registerAuthStore } from '@/api/client';
 import '@/styles/index.css';
 
 useThemeStore.getState().initTheme();
+registerAuthStore(useAuthStore.getState().clearUser);
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

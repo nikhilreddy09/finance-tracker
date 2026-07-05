@@ -23,6 +23,14 @@ export class AppError extends Error {
     return new AppError(msg, 422, 'UNPROCESSABLE');
   }
 
+  static unauthorized(msg = 'Unauthorized') {
+    return new AppError(msg, 401, 'UNAUTHORIZED');
+  }
+
+  static forbidden(msg = 'Forbidden') {
+    return new AppError(msg, 403, 'FORBIDDEN');
+  }
+
   static internal(msg = 'Internal server error') {
     return new AppError(msg, 500, 'INTERNAL_ERROR');
   }

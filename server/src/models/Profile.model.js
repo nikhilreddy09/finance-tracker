@@ -26,6 +26,7 @@ const dashboardWidgetSchema = new mongoose.Schema(
 
 const profileSchema = new mongoose.Schema(
   {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
     householdName: { type: String, required: true, trim: true, maxlength: 100 },
     currency: { type: String, default: 'USD', maxlength: 3 },
     locale: { type: String, default: 'en-US', maxlength: 10 },

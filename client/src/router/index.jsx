@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { lazy, Suspense } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 
@@ -24,7 +25,19 @@ const lazy_ = (fn) => {
 
 export const router = createBrowserRouter([
   {
-    element: <AppLayout />,
+    path: '/login',
+    element: lazy_(() => import('@/features/auth/LoginPage')),
+  },
+  {
+    path: '/register',
+    element: lazy_(() => import('@/features/auth/RegisterPage')),
+  },
+  {
+    element: (
+      <ProtectedRoute>
+        <AppLayout />
+      </ProtectedRoute>
+    ),
     children: [
       { index: true, element: lazy_(() => import('@/features/dashboard/DashboardPage')) },
       { path: 'accounts', element: lazy_(() => import('@/features/accounts/AccountsPage')) },

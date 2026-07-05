@@ -18,37 +18,41 @@ const calcNextDue = (current, frequency) => {
 };
 
 export const listBills = async (req, res) => {
-  const filter = {};
+  const filter = { user: req.user._id };
   if (req.query.status) filter.status = req.query.status;
   const bills = await Bill.find(filter).populate('category', 'name color icon').populate('account', 'name').sort({ dueDate: 1 });
   sendSuccess(res, bills);
 };
 
 export const createBill = async (req, res) => {
-  const bill = await Bill.create(req.body);
+  const bill = await Bill.create({ ...req.body, user: req.user._id });
   sendCreated(res, bill);
 };
 
 export const getBill = async (req, res) => {
-  const bill = await Bill.findById(req.params.id).populate('category').populate('account', 'name');
+  const bill = await Bill.findOne({ _id: req.params.id, user: req.user._id }).populate('category').populate('account', 'name');
   if (!bill) throw AppError.notFound('Bill');
   sendSuccess(res, bill);
 };
 
 export const updateBill = async (req, res) => {
-  const bill = await Bill.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+  const bill = await Bill.findOneAndUpdate(
+    { _id: req.params.id, user: req.user._id },
+    req.body,
+    { new: true, runValidators: true },
+  );
   if (!bill) throw AppError.notFound('Bill');
   sendSuccess(res, bill);
 };
 
 export const deleteBill = async (req, res) => {
-  const bill = await Bill.findByIdAndDelete(req.params.id);
+  const bill = await Bill.findOneAndDelete({ _id: req.params.id, user: req.user._id });
   if (!bill) throw AppError.notFound('Bill');
   sendNoContent(res);
 };
 
 export const markPaid = async (req, res) => {
-  const bill = await Bill.findById(req.params.id);
+  const bill = await Bill.findOne({ _id: req.params.id, user: req.user._id });
   if (!bill) throw AppError.notFound('Bill');
   bill.status = BillStatus.PAID;
   bill.paidDate = new Date();

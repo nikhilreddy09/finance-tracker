@@ -20,4 +20,8 @@ export const env = Object.freeze({
   LOW_BALANCE_THRESHOLD: Number(optional('LOW_BALANCE_THRESHOLD', '100')),
   LARGE_TRANSACTION_THRESHOLD: Number(optional('LARGE_TRANSACTION_THRESHOLD', '500')),
   IS_PROD: optional('NODE_ENV', 'development') === 'production',
+  JWT_SECRET: required('JWT_SECRET'),
+  JWT_REFRESH_SECRET: required('JWT_REFRESH_SECRET'),
+  JWT_EXPIRES_IN: optional('JWT_EXPIRES_IN', '15m'),
+  JWT_REFRESH_EXPIRES_IN: optional('JWT_REFRESH_EXPIRES_IN', '7d'),
 });

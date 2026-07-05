@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import mongoose from 'mongoose';
 import { Transaction } from '../models/Transaction.model.js';
 import { Account } from '../models/Account.model.js';
 import { Budget } from '../models/Budget.model.js';
@@ -11,7 +12,8 @@ import { Notification } from '../models/Notification.model.js';
 import { sendSuccess } from '../utils/response.js';
 import { TransactionType, BillStatus } from '@finance/shared/enums';
 
-export const getDashboard = async (_req, res) => {
+export const getDashboard = async (req, res) => {
+  const userId = new mongoose.Types.ObjectId(req.user._id);
   const now = dayjs();
   const monthStart = now.startOf('month').toDate();
   const monthEnd = now.endOf('month').toDate();
@@ -31,26 +33,26 @@ export const getDashboard = async (_req, res) => {
     unreadCount,
     budgets,
   ] = await Promise.all([
-    Account.find({ isActive: true }),
+    Account.find({ user: userId, isActive: true }),
     Transaction.aggregate([
-      { $match: { date: { $gte: monthStart, $lte: monthEnd } } },
+      { $match: { user: userId, date: { $gte: monthStart, $lte: monthEnd } } },
       { $group: { _id: '$type', total: { $sum: '$amount' } } },
     ]),
     Transaction.aggregate([
-      { $match: { date: { $gte: prevMonthStart, $lte: prevMonthEnd } } },
+      { $match: { user: userId, date: { $gte: prevMonthStart, $lte: prevMonthEnd } } },
       { $group: { _id: '$type', total: { $sum: '$amount' } } },
     ]),
-    Bill.find({ dueDate: { $gte: now.toDate(), $lte: now.add(30, 'day').toDate() }, status: BillStatus.PENDING })
+    Bill.find({ user: userId, dueDate: { $gte: now.toDate(), $lte: now.add(30, 'day').toDate() }, status: BillStatus.PENDING })
       .sort({ dueDate: 1 }).limit(5).populate('category', 'name color icon'),
-    Transaction.find().sort({ date: -1 }).limit(10)
+    Transaction.find({ user: userId }).sort({ date: -1 }).limit(10)
       .populate('account', 'name color icon')
       .populate('category', 'name color icon'),
-    SavingsGoal.find({ isCompleted: false }).sort({ targetDate: 1 }),
-    Investment.find(),
-    Asset.find(),
-    Liability.find(),
-    Notification.countDocuments({ isRead: false }),
-    Budget.find({ isActive: true }).populate('category', 'name color'),
+    SavingsGoal.find({ user: userId, isCompleted: false }).sort({ targetDate: 1 }),
+    Investment.find({ user: userId }),
+    Asset.find({ user: userId }),
+    Liability.find({ user: userId }),
+    Notification.countDocuments({ user: userId, isRead: false }),
+    Budget.find({ user: userId, isActive: true }).populate('category', 'name color'),
   ]);
 
   const toMap = (arr) => Object.fromEntries(arr.map((x) => [x._id, x.total]));

@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import mongoose from 'mongoose';
 import { Transaction } from '../models/Transaction.model.js';
 import { Budget } from '../models/Budget.model.js';
 import { Asset } from '../models/Asset.model.js';
@@ -17,8 +18,9 @@ const parseRange = (req) => {
 
 export const getOverview = async (req, res) => {
   const { start, end } = parseRange(req);
+  const userId = new mongoose.Types.ObjectId(req.user._id);
   const result = await Transaction.aggregate([
-    { $match: { date: { $gte: start, $lte: end } } },
+    { $match: { user: userId, date: { $gte: start, $lte: end } } },
     { $group: { _id: '$type', total: { $sum: '$amount' }, count: { $sum: 1 } } },
   ]);
   sendSuccess(res, result);
@@ -26,8 +28,9 @@ export const getOverview = async (req, res) => {
 
 export const getSpendingByCategory = async (req, res) => {
   const { start, end } = parseRange(req);
+  const userId = new mongoose.Types.ObjectId(req.user._id);
   const result = await Transaction.aggregate([
-    { $match: { type: TransactionType.EXPENSE, date: { $gte: start, $lte: end } } },
+    { $match: { user: userId, type: TransactionType.EXPENSE, date: { $gte: start, $lte: end } } },
     { $group: { _id: '$category', total: { $sum: '$amount' }, count: { $sum: 1 } } },
     { $lookup: { from: 'categories', localField: '_id', foreignField: '_id', as: 'category' } },
     { $unwind: { path: '$category', preserveNullAndEmptyArrays: true } },
@@ -38,8 +41,9 @@ export const getSpendingByCategory = async (req, res) => {
 
 export const getCashFlow = async (req, res) => {
   const { start, end } = parseRange(req);
+  const userId = new mongoose.Types.ObjectId(req.user._id);
   const result = await Transaction.aggregate([
-    { $match: { date: { $gte: start, $lte: end }, type: { $ne: TransactionType.TRANSFER } } },
+    { $match: { user: userId, date: { $gte: start, $lte: end }, type: { $ne: TransactionType.TRANSFER } } },
     {
       $group: {
         _id: { year: { $year: '$date' }, month: { $month: '$date' }, type: '$type' },
@@ -52,11 +56,12 @@ export const getCashFlow = async (req, res) => {
 };
 
 export const getNetWorthHistory = async (req, res) => {
+  const userId = req.user._id;
   const [accounts, assets, liabilities, investments] = await Promise.all([
-    Account.find({ isActive: true }),
-    Asset.find(),
-    Liability.find(),
-    Investment.find(),
+    Account.find({ user: userId, isActive: true }),
+    Asset.find({ user: userId }),
+    Liability.find({ user: userId }),
+    Investment.find({ user: userId }),
   ]);
   const totalBalance = accounts.reduce((s, a) => s + a.balance, 0);
   const totalAssets = assets.reduce((s, a) => s + a.currentValue, 0);
@@ -69,8 +74,9 @@ export const getNetWorthHistory = async (req, res) => {
 
 export const getIncomeVsExpense = async (req, res) => {
   const { start, end } = parseRange(req);
+  const userId = new mongoose.Types.ObjectId(req.user._id);
   const result = await Transaction.aggregate([
-    { $match: { type: { $in: [TransactionType.INCOME, TransactionType.EXPENSE] }, date: { $gte: start, $lte: end } } },
+    { $match: { user: userId, type: { $in: [TransactionType.INCOME, TransactionType.EXPENSE] }, date: { $gte: start, $lte: end } } },
     { $group: { _id: { month: { $month: '$date' }, year: { $year: '$date' }, type: '$type' }, total: { $sum: '$amount' } } },
     { $sort: { '_id.year': 1, '_id.month': 1 } },
   ]);
@@ -78,14 +84,15 @@ export const getIncomeVsExpense = async (req, res) => {
 };
 
 export const getBudgetUsage = async (req, res) => {
-  const budgets = await Budget.find({ isActive: true }).populate('category', 'name color icon');
+  const userId = new mongoose.Types.ObjectId(req.user._id);
+  const budgets = await Budget.find({ user: userId, isActive: true }).populate('category', 'name color icon');
   const now = dayjs();
   const start = now.startOf('month').toDate();
   const end = now.endOf('month').toDate();
 
   const results = await Promise.all(
     budgets.map(async (b) => {
-      const filter = { type: TransactionType.EXPENSE, date: { $gte: start, $lte: end } };
+      const filter = { user: userId, type: TransactionType.EXPENSE, date: { $gte: start, $lte: end } };
       if (b.category) filter.category = b.category._id;
       const [agg] = await Transaction.aggregate([{ $match: filter }, { $group: { _id: null, total: { $sum: '$amount' } } }]);
       const spent = agg?.total ?? 0;

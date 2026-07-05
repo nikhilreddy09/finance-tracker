@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import mongoose from 'mongoose';
 import { Transaction } from '../models/Transaction.model.js';
 import { Account } from '../models/Account.model.js';
 import { Liability } from '../models/Liability.model.js';
@@ -8,21 +9,22 @@ import { Budget } from '../models/Budget.model.js';
 import { sendSuccess } from '../utils/response.js';
 import { TransactionType } from '@finance/shared/enums';
 
-export const getHealthScore = async (_req, res) => {
+export const getHealthScore = async (req, res) => {
+  const userId = new mongoose.Types.ObjectId(req.user._id);
   const now = dayjs();
   const start = now.startOf('month').toDate();
   const end = now.endOf('month').toDate();
 
   const [txAgg, accounts, liabilities, goals, investments, budgets] = await Promise.all([
     Transaction.aggregate([
-      { $match: { date: { $gte: start, $lte: end }, type: { $ne: TransactionType.TRANSFER } } },
+      { $match: { user: userId, date: { $gte: start, $lte: end }, type: { $ne: TransactionType.TRANSFER } } },
       { $group: { _id: '$type', total: { $sum: '$amount' } } },
     ]),
-    Account.find({ isActive: true }),
-    Liability.find(),
-    SavingsGoal.find({ isCompleted: false }),
-    Investment.find(),
-    Budget.find({ isActive: true }),
+    Account.find({ user: userId, isActive: true }),
+    Liability.find({ user: userId }),
+    SavingsGoal.find({ user: userId, isCompleted: false }),
+    Investment.find({ user: userId }),
+    Budget.find({ user: userId, isActive: true }),
   ]);
 
   const incomeMap = Object.fromEntries(txAgg.map((x) => [x._id, x.total]));

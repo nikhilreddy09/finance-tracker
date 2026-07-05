@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Search, Sun, Moon, Monitor, Plus, Menu } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { Bell, Search, Sun, Moon, Monitor, Plus, Menu, LogOut } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '@/api/client';
+import { authApi } from '@/api/auth';
+import { useAuthStore } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
 import { useUiStore } from '@/store/uiStore';
 import { Button } from '@/components/ui/Button';
@@ -25,9 +27,18 @@ const ThemeButton = () => {
 
 export const Topbar = () => {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const { toggleMobileSidebar } = useUiStore();
+  const { user, clearUser } = useAuthStore();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const handleLogout = async () => {
+    await authApi.logout().catch(() => {});
+    clearUser();
+    qc.clear();
+    navigate('/login');
+  };
 
   const { data: notifications } = useQuery({
     queryKey: ['notifications', 'unread'],
@@ -113,6 +124,19 @@ export const Topbar = () => {
             </span>
           )}
         </button>
+
+        {user && (
+          <div className="flex items-center gap-2 pl-2 border-l border-surface-200 dark:border-surface-800">
+            <span className="hidden sm:block text-sm text-surface-600 dark:text-surface-400 max-w-[120px] truncate">{user.name}</span>
+            <button
+              onClick={handleLogout}
+              title="Sign out"
+              className="p-2 rounded-md text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

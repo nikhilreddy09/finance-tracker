@@ -5,8 +5,8 @@ import { sendSuccess, sendCreated, sendNoContent } from '../utils/response.js';
 import { parsePagination, buildPaginationMeta, paginatedResponse } from '../utils/pagination.js';
 import { TransactionType } from '@finance/shared/enums';
 
-const adjustAccountBalance = async (accountId, amount, type) => {
-  const account = await Account.findById(accountId);
+const adjustAccountBalance = async (accountId, userId, amount, type) => {
+  const account = await Account.findOne({ _id: accountId, user: userId });
   if (!account) return;
   if (type === TransactionType.INCOME) account.balance += amount;
   if (type === TransactionType.EXPENSE) account.balance -= amount;
@@ -15,7 +15,7 @@ const adjustAccountBalance = async (accountId, amount, type) => {
 
 export const listTransactions = async (req, res) => {
   const { page, limit, skip } = parsePagination(req.query);
-  const filter = {};
+  const filter = { user: req.user._id };
 
   if (req.query.type) filter.type = req.query.type;
   if (req.query.account) filter.account = req.query.account;
@@ -54,8 +54,8 @@ export const listTransactions = async (req, res) => {
 };
 
 export const createTransaction = async (req, res) => {
-  const transaction = await Transaction.create(req.body);
-  await adjustAccountBalance(req.body.account, req.body.amount, req.body.type);
+  const transaction = await Transaction.create({ ...req.body, user: req.user._id });
+  await adjustAccountBalance(req.body.account, req.user._id, req.body.amount, req.body.type);
   const populated = await transaction.populate([
     { path: 'account', select: 'name color icon' },
     { path: 'category', select: 'name color icon' },
@@ -64,7 +64,7 @@ export const createTransaction = async (req, res) => {
 };
 
 export const getTransaction = async (req, res) => {
-  const tx = await Transaction.findById(req.params.id)
+  const tx = await Transaction.findOne({ _id: req.params.id, user: req.user._id })
     .populate('account', 'name color icon type')
     .populate('toAccount', 'name color icon')
     .populate('category', 'name color icon type');
@@ -73,7 +73,11 @@ export const getTransaction = async (req, res) => {
 };
 
 export const updateTransaction = async (req, res) => {
-  const tx = await Transaction.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true })
+  const tx = await Transaction.findOneAndUpdate(
+    { _id: req.params.id, user: req.user._id },
+    req.body,
+    { new: true, runValidators: true },
+  )
     .populate('account', 'name color icon')
     .populate('category', 'name color icon');
   if (!tx) throw AppError.notFound('Transaction');
@@ -81,13 +85,13 @@ export const updateTransaction = async (req, res) => {
 };
 
 export const deleteTransaction = async (req, res) => {
-  const tx = await Transaction.findByIdAndDelete(req.params.id);
+  const tx = await Transaction.findOneAndDelete({ _id: req.params.id, user: req.user._id });
   if (!tx) throw AppError.notFound('Transaction');
   sendNoContent(res);
 };
 
 export const duplicateTransaction = async (req, res) => {
-  const original = await Transaction.findById(req.params.id);
+  const original = await Transaction.findOne({ _id: req.params.id, user: req.user._id });
   if (!original) throw AppError.notFound('Transaction');
   const { _id, createdAt, updatedAt, ...data } = original.toObject();
   const duplicate = await Transaction.create({ ...data, date: new Date(), isDuplicate: true });
@@ -97,12 +101,13 @@ export const duplicateTransaction = async (req, res) => {
 export const bulkAction = async (req, res) => {
   const { action, ids, update } = req.body;
   if (!ids?.length) throw AppError.badRequest('No IDs provided');
+  const userFilter = { _id: { $in: ids }, user: req.user._id };
 
   if (action === 'delete') {
-    await Transaction.deleteMany({ _id: { $in: ids } });
-    sendSuccess(res, { deleted: ids.length });
+    const result = await Transaction.deleteMany(userFilter);
+    sendSuccess(res, { deleted: result.deletedCount });
   } else if (action === 'update' && update) {
-    const result = await Transaction.updateMany({ _id: { $in: ids } }, update);
+    const result = await Transaction.updateMany(userFilter, update);
     sendSuccess(res, { modified: result.modifiedCount });
   } else {
     throw AppError.badRequest('Invalid bulk action');

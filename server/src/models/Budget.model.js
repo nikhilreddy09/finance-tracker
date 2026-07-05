@@ -3,6 +3,7 @@ import { BudgetPeriod } from '@finance/shared/enums';
 
 const budgetSchema = new mongoose.Schema(
   {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     name: { type: String, required: true, trim: true, maxlength: 100 },
     period: { type: String, enum: Object.values(BudgetPeriod), required: true },
     amount: { type: Number, required: true, min: 0 },
